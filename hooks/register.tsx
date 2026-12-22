@@ -1,4 +1,4 @@
-// Tapbacks: 👍 or 👎 on Claude's messages, and optionally Claude's emoji on yours.
+// Tapbacks: 👍 👎 💡 🤷 😤 on Claude's messages, and optionally Claude's emoji on yours.
 //
 // A tap never interrupts Claude. While Claude works, one short line rides on the result of
 // its next tool call; otherwise it goes beside the person's next message. Nothing is sent
@@ -13,12 +13,15 @@ import type { Queued, Tap } from '../types'
 
 type Engine = Parameters<Hook<'prompt.submit'>>[0]
 
-const CHOICES = ['👍', '👎']
+const CHOICES = ['👍', '👎', '💡', '🤷', '😤']
 const MEANING: Record<string, string> = {
   '👍': 'keep going this way (not an approval)',
   '👎': 'reconsider and adjust',
+  '💡': 'great idea, build on it (not an approval)',
+  '🤷': 'it confused them, explain it more simply',
+  '😤': 'they are frustrated, stop repeating what is not working and change approach',
 }
-const CLAUDES = ['👍', '👎', '❤️', '😂', '🎉']
+const CLAUDES = ['👍', '👎', '❤️', '😂', '🎉', '🚀']
 const TOOL = 'mcp__tapbacks__react'
 // Prompts a person typed: in the terminal, in the desktop app, through Remote Control.
 const PERSON = new Set(['composer', 'sdk', 'bridge'])
@@ -76,9 +79,9 @@ export function partsOf(text: string): string[] {
   return blocks.length ? blocks : [text]
 }
 
-// Room for the two buttons after the last word: blanks that never break, so a full last line
+// Room for the buttons after the last word: blanks that never break, so a full last line
 // wraps its last word instead of having it covered. The joiner keeps them from being trimmed.
-const ROOM = `${'\u00a0'.repeat(18)}\u2060`
+const ROOM = `${'\u00a0'.repeat(CHOICES.length * 9)}\u2060`
 
 // Null where blanks would not be plain text: a table, code, math, a rule, HTML or a link's address.
 export function withRoom(text: string): string | null {
@@ -160,7 +163,7 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   // The buttons show while the pointer is on a paragraph; a chosen one stays under it,
-  // with the other beside it.
+  // with the others beside it.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     const { requestId, props } = e
     if (!props.text.trim()) return next(e)
@@ -188,8 +191,8 @@ export const register: Register = (on, options) => {
           {given ? (
             <Box flexDirection="row" gap={0}>
               <Button key={`given-${id}`} label={given} plain onPress={() => tapped($, id, text, given, isSummary)} />
-              <Box display="none" hover={{ display: 'flex' }}>
-                {choice(given === CHOICES[0] ? CHOICES[1]! : CHOICES[0]!)}
+              <Box display="none" hover={{ display: 'flex' }} flexDirection="row" gap={0}>
+                {CHOICES.filter(emoji => emoji !== given).map(choice)}
               </Box>
             </Box>
           ) : (
@@ -204,7 +207,7 @@ export const register: Register = (on, options) => {
   })
 
   // Asks Claude for notes short enough to be shown as written, and so to take a tap.
-  if (options.shortNotes !== false) {
+  if (options.shortNotes === true) {
     on('prompt.compose', async ($, e, next) => {
       const made = await next(e)
       if (e.surfaces.includes('terminal') || e.traits.includes('bare') || e.traits.includes('teammate')) return made

@@ -1,6 +1,6 @@
 # Tapbacks
 
-An experimental Claude Code plugin. Point at a paragraph of Claude's and tap 👍 or 👎. Claude gets it with its next step, without being interrupted.
+An experimental Claude Code plugin. Point at a paragraph of Claude's and tap 👍, 👎, 💡, 🤷 or 😤. Claude gets it with its next step, without being interrupted.
 
 It's separate from the Claude, Rethought Windhawk mod. Neither needs the other.
 
@@ -10,6 +10,9 @@ It's separate from the Claude, Rethought Windhawk mod. Neither needs the other.
 - **While Claude is idle:** the line goes along with your next message.
 - **👍** tells Claude to keep going this way. The line says it isn't an approval, and it never answers a permission prompt.
 - **👎** tells Claude to reconsider and adjust.
+- **💡** tells Claude it's a great idea to build on. Like 👍, it isn't an approval.
+- **🤷** tells Claude it confused you, so it should explain more simply.
+- **😤** tells Claude you're frustrated, so it should change its approach.
 - **Each paragraph** takes its own tap. A list, a table or a code block counts as one, and a heading goes with what follows it.
 - **Tap again** to take it back. If Claude already heard about it, it's told that you took it back.
 
@@ -22,16 +25,16 @@ This is what Claude reads:
 - The plugin makes no network connections, opens no files and runs no commands.
 - The line above, with up to 40 characters of Claude's own message, becomes part of the conversation. It's sent to Claude and saved in the transcript like your messages.
 - It isn't sent to Anthropic as thumbs up or thumbs down feedback.
-- To deliver a tap, the plugin runs whenever Claude uses a tool or you send a message. It adds its line and changes nothing else. The short notes option below also adds one instruction for Claude.
+- To deliver a tap, the plugin runs whenever Claude uses a tool or you send a message. It adds its line and changes nothing else. The short notes option below, when it's on, also adds one instruction for Claude.
 - All the code is in [hooks/register.tsx](hooks/register.tsx).
 
 ## Short notes
 
-**Keep Claude's notes short enough to tap** is on by default. The desktop app replaces longer notes between Claude's steps with summaries that can't be tapped, so this asks Claude to keep each one under 180 characters and save longer explanations for its final reply. Claude may not always stick to it. The instruction is part of every request, so it uses a few tokens. It isn't used in the terminal.
+**Keep Claude's notes short enough to tap** is off by default. The desktop app replaces longer notes between Claude's steps with summaries that can't be tapped. When it's on, the plugin asks Claude to keep each one under 180 characters and save longer explanations for its final reply. Claude may not always stick to it. The instruction is part of every request, so it uses a few tokens. It isn't used in the terminal.
 
 ## Claude's reactions
 
-**Let Claude react to your messages** is off by default. When it's on, Claude gets a small tool for putting 👍, 👎, ❤️, 😂 or 🎉 on your latest message. The tool's description is part of every request, so it uses a few tokens even when Claude doesn't react.
+**Let Claude react to your messages** is off by default. When it's on, Claude gets a small tool for putting 👍, 👎, ❤️, 😂, 🎉 or 🚀 on your latest message. The tool's description is part of every request, so it uses a few tokens even when Claude doesn't react.
 
 ## Limits
 

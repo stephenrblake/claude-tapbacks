@@ -35,7 +35,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
     engine(on)
     const step = await reply($, 'm1', 'I will rewrite the whole file now.', surface)
     expect(await step.find({ key: 'engine-m1' })).toBeDefined()
-    expect(await step.findAll({ type: 'Button' })).toHaveLength(2)
+    expect(await step.findAll({ type: 'Button' })).toHaveLength(5)
     expect(await step.find({ key: 'given-m1' })).toBeUndefined()
 
     await step.press({ key: 'tap-m1-👎' })
@@ -53,7 +53,7 @@ test('a summary of an update between tool calls takes a tap, and says it is one'
     plugin: 'tapbacks', surface: 'desktop', component: 'AssistantMessage', requestId: 's1',
     props: { text: 'Rebuilding the test page.', isFirstOfReply: false, isSummary: true },
   })
-  expect(await step.findAll({ type: 'Button' })).toHaveLength(2)
+  expect(await step.findAll({ type: 'Button' })).toHaveLength(5)
   await step.press({ key: 'tap-s1-👍' })
   expect(await work($)).toBe(
     'User tapback, don\'t mention it: 👍 on the summary of your update "Rebuilding the test page.": keep going this way (not an approval).',
@@ -64,7 +64,7 @@ test('each paragraph of a long message takes its own tap', async ($, on) => {
   engine(on)
   const text = ['Intro.', '## Plan\n\nRewrite it.', '1. One\n\n2. Two\n\n   More on two', '```js\na\n\nb\n```', 'The end.'].join('\n\n')
   const step = await reply($, 'm1', text)
-  expect(await step.findAll({ type: 'Button' })).toHaveLength(10)
+  expect(await step.findAll({ type: 'Button' })).toHaveLength(25)
   const shown = (await step.findAll({ type: 'Text' })).map(one => one.text.replace(/[\u00a0\u2060]+$/, ''))
   expect(shown).toEqual(['Intro.', '## Plan\n\nRewrite it.', '1. One\n\n2. Two\n\n   More on two', '```js\na\n\nb\n```', 'The end.'])
   await step.press({ key: 'tap-m1-👍' })
@@ -78,7 +78,7 @@ test('each paragraph of a long message takes its own tap', async ($, on) => {
 
 test('the last line leaves room for the buttons, except in code and tables', async ($, on) => {
   engine(on)
-  const blank = /\S\u00a0{18}\u2060$/
+  const blank = /\S\u00a0{45}\u2060$/
   const parts = ['It calls it **fixed.**', '| a |\n| - |\n| b |', '- x\n- y', '```js\na\n```']
   const step = await reply($, 'm1', parts.join('\n\n'))
   const shown = (await step.findAll({ type: 'Text' })).map(one => blank.test(one.text))
@@ -94,21 +94,37 @@ const compose = async ($: Engine, on: On, surfaces: string[]) => {
   return made.sections.map(one => one.id)
 }
 
-test('Claude is asked for short notes in the app, not in the terminal', async ($, on) => {
+test('Claude is asked for short notes in the app, not in the terminal', { options: { shortNotes: true } }, async ($, on) => {
   expect(await compose($, on, ['desktop'])).toEqual(['intro', 'tapbacks:short-notes'])
   const inTerminal = await $.prompt.compose({ ...ASKED, surfaces: ['terminal'] } as never)
   expect(inTerminal.sections).toHaveLength(1)
 })
 
-test('with short notes off, nothing is asked', { options: { shortNotes: false } }, async ($, on) => {
+test('short notes are off unless turned on', async ($, on) => {
   expect(await compose($, on, ['desktop'])).toEqual(['intro'])
 })
 
 test('a message whose links reach across paragraphs stays whole', async ($, on) => {
   engine(on)
   const step = await reply($, 'm1', 'See [the page][1].\n\nMore.\n\n[1]: https://example.com')
-  expect(await step.findAll({ type: 'Button' })).toHaveLength(2)
+  expect(await step.findAll({ type: 'Button' })).toHaveLength(5)
   expect(await step.find({ key: 'engine-m1' })).toBeDefined()
+})
+
+test('each tapback has its own meaning, and only one stays', async ($, on) => {
+  engine(on)
+  const step = await reply($, 'm1', 'Hello.')
+  const meanings = { '💡': 'great idea', '🤷': 'more simply', '😤': 'change approach' }
+  for (const [emoji, meaning] of Object.entries(meanings)) {
+    await step.press({ key: `tap-m1-${emoji}` })
+    expect((await step.find({ key: 'given-m1' }))?.text).toBe(emoji)
+    expect(await step.findAll({ type: 'Button' })).toHaveLength(5)
+    expect(await work($)).toContain(`${emoji} on "Hello.": `)
+    await step.press({ key: 'given-m1' })
+    await work($)
+    await step.press({ key: `tap-m1-${emoji}` })
+    expect(await work($)).toContain(meaning)
+  }
 })
 
 test('nothing is added when nothing was tapped', async ($, on) => {
