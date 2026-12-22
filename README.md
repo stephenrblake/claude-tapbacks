@@ -51,7 +51,7 @@ This is what Claude reads:
 
 ## Claude's reactions
 
-**Let Claude react to your messages** is off by default. When it's on, Claude gets a small tool for putting 👍, 👎, ❤️, 😂, 🎉 or 🚀 on your latest message. Claude is asked to send one instead of a reply when that says it all. The tool's description is part of every request, so it uses a few tokens even when Claude doesn't react.
+**Let Claude react to your messages** is off by default. When it's on, Claude gets a small tool for putting 👍, 👎, ❤️, 😂, 🎉 or 🚀 on your latest message. Claude is asked to send one instead of a reply when that says it all, and can also send one alongside a reply. The tool's description is part of every request, so it uses a few tokens even when Claude doesn't react.
 
 ## Limits
 
