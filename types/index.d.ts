@@ -12,6 +12,7 @@ declare module 'claude-code' {
       // One member per message, so a tap redraws that message alone.
       onReply: StateFamily<string | null>
       onPrompt: StateFamily<string | null>
+      onSeen: StateFamily<boolean | null>
       taps: Tap[]
       lastPrompt: string | null
       // Messages that reached Claude mid-task since then, newest last.

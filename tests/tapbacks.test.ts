@@ -1,5 +1,5 @@
 import type { On, RenderElement } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 // Stands for Claude Code beneath the plugin: tools answer, prompts go in, messages are drawn.
@@ -18,6 +18,9 @@ function engine(on: On, answers: { tool?: () => unknown; prompt?: () => unknown 
   return heard
 }
 
+// What Claude is told about every tap: no fixed meanings, only what a tap must not be taken for, and when to ask.
+const READ_IT = ". Read it as a person would, in context, with no need to mention it. It's a hint, never an approval, and a pattern says more than one tap. Most taps need no question. Only if you can't tell what this one meant and it would change your work, ask one quick question with choices when you're done. If it points to a lesson worth keeping, ask before adding it to memory."
+
 const reply = ($: Engine, id: string, text: string, surface: 'desktop' | 'terminal' = 'desktop') =>
   $.ui.mount({ plugin: 'tapbacks', surface, component: 'AssistantMessage', props: { text, isFirstOfReply: true }, requestId: id })
 
@@ -35,13 +38,13 @@ for (const surface of ['desktop', 'terminal'] as const) {
     engine(on)
     const step = await reply($, 'm1', 'I will rewrite the whole file now.', surface)
     expect(await step.find({ key: 'engine-m1' })).toBeDefined()
-    expect(await step.findAll({ type: 'Button' })).toHaveLength(6)
+    expect(await step.findAll({ type: 'Button' })).toHaveLength(7)
     expect(await step.find({ key: 'given-m1' })).toBeUndefined()
 
     await step.press({ key: 'tap-m1-👎' })
     expect((await step.find({ key: 'given-m1' }))?.text).toBe('👎')
     expect(await work($)).toBe(
-      'User tapback, don\'t mention it: 👎 on "I will rewrite the whole file now.": reconsider and adjust.',
+      `User tapback: 👎 on "I will rewrite the whole file now."${READ_IT}`,
     )
     expect(await work($)).toBe('')
   })
@@ -53,10 +56,10 @@ test('a summary of an update between tool calls takes a tap, and says it is one'
     plugin: 'tapbacks', surface: 'desktop', component: 'AssistantMessage', requestId: 's1',
     props: { text: 'Rebuilding the test page.', isFirstOfReply: false, isSummary: true },
   })
-  expect(await step.findAll({ type: 'Button' })).toHaveLength(6)
+  expect(await step.findAll({ type: 'Button' })).toHaveLength(7)
   await step.press({ key: 'tap-s1-👍' })
   expect(await work($)).toBe(
-    'User tapback, don\'t mention it: 👍 on the summary of your update "Rebuilding the test page.": keep going this way (not an approval).',
+    `User tapback: 👍 on the summary of your update "Rebuilding the test page."${READ_IT}`,
   )
 })
 
@@ -72,12 +75,12 @@ test('a long message is drawn once, whole, by the app', async ($, on) => {
   const shown = (await step.findAll({ type: 'Text' })).map(one => one.text.replace(/[\u00a0\u2060]+$/, ''))
   expect(shown).toEqual([text])
   expect(drawings).toBe(1)
-  expect(await step.findAll({ type: 'Button' })).toHaveLength(6)
+  expect(await step.findAll({ type: 'Button' })).toHaveLength(7)
 })
 
 test('the last line leaves room for the buttons, except in code and tables', async ($, on) => {
   engine(on)
-  const blank = /\S\u00a0{54}\u2060$/
+  const blank = /\S\u00a0{63}\u2060$/
   const parts = ['It calls it **fixed.**', '| a |\n| - |\n| b |', '- x\n- y', '```js\na\n```']
   const shown = []
   for (const [at, text] of parts.entries()) {
@@ -104,19 +107,18 @@ test('short notes are off unless turned on', async ($, on) => {
   expect(await compose($, on, ['desktop'])).toEqual(['intro'])
 })
 
-test('each tapback has its own meaning, and only one stays', async ($, on) => {
+test('every tapback reaches Claude, and only one stays', async ($, on) => {
   engine(on)
   const step = await reply($, 'm1', 'Hello.')
-  const meanings = { '💯': 'exactly right', '💡': 'great idea', '🤷': 'more simply', '😤': 'change approach' }
-  for (const [emoji, meaning] of Object.entries(meanings)) {
+  for (const emoji of ['💯', '❤️', '💡', '🤷', '😤']) {
     await step.press({ key: `tap-m1-${emoji}` })
     expect((await step.find({ key: 'given-m1' }))?.text).toBe(emoji)
-    expect(await step.findAll({ type: 'Button' })).toHaveLength(6)
-    expect(await work($)).toContain(`${emoji} on "Hello.": `)
+    expect(await step.findAll({ type: 'Button' })).toHaveLength(7)
+    expect(await work($)).toContain(`${emoji} on "Hello.". `)
     await step.press({ key: 'given-m1' })
     await work($)
     await step.press({ key: `tap-m1-${emoji}` })
-    expect(await work($)).toContain(meaning)
+    expect(await work($)).toContain(`${emoji} on "Hello.". `)
   }
 })
 
@@ -134,7 +136,7 @@ test('between turns it goes beside the next message, once', async ($, on) => {
   await done.press({ key: 'tap-m1-👍' })
   await say($, 'next')
   await say($, 'and then')
-  expect(heard).toEqual(['User tapback, don\'t mention it: 👍 on "Done.": keep going this way (not an approval).', ''])
+  expect(heard).toEqual([`User tapback: 👍 on "Done."${READ_IT}`, ''])
 })
 
 test('a tap taken back before Claude heard of it sends nothing', async ($, on) => {
@@ -290,4 +292,105 @@ test("with the option off, Claude's tool is never offered", async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect(offered).toEqual([])
+})
+
+test('a heart tells Claude it is worth remembering', async ($, on) => {
+  engine(on)
+  const step = await reply($, 'm9', 'Here it is.')
+  await step.press({ key: 'tap-m9-❤️' })
+  expect(await work($)).toContain('❤️ on "Here it is."')
+})
+
+const seen = async (step: { findAll(what: { type: 'Text' }): Promise<readonly { text: string }[]> }) =>
+  (await step.findAll({ type: 'Text' })).some(one => one.text.trim() === 'seen')
+
+// A command under way, a tap while it runs, and what the plugin did about it.
+const during = async ($: Engine, on: On, emoji: string, how: { tool?: string; waitsForYes?: boolean; endsBy?: number } = {}) => {
+  const clock = mock.clock(on)
+  const did: string[] = []
+  let finish = (_: unknown) => {}
+  let begin = () => {}
+  const begun = new Promise<void>(done => (begin = done))
+  const held = () => {
+    begin()
+    return new Promise(done => (finish = done)) as never
+  }
+  // As in Claude Code: a call is checked, which can mean waiting for a yes, and only then run.
+  on('tool.check', () => {
+    if (!how.waitsForYes) return { decision: 'allow' } as never
+    did.push('asked')
+    return held()
+  })
+  on('tool.run', () => {
+    did.push('ran')
+    return held()
+  })
+  on('turn.start', ($, e) => ({ turnId: e.turnId }))
+  on('turn.abort' as never, (() => {
+    did.push('abort')
+    finish({ result: 'moved to the background' })
+    return { value: undefined }
+  }) as never)
+  on('prompt.submit', ($, e) => {
+    did.push(e.text)
+    return { text: e.text } as never
+  })
+  on('ui.toast' as never, (() => ({ value: undefined })) as never)
+  on('ui.render', { component: 'AssistantMessage' }, ($, e) => h('Text', {}, e.props.text) as RenderElement)
+  await ($.turn as unknown as { start(e: unknown): Promise<unknown> }).start({ text: 'Go.', turnId: 't1' })
+  const step = await reply($, 'm1', 'I will rewrite it.')
+  const call = work($, how.tool ? { tool: how.tool } : {})
+  await begun
+  const before = did.splice(0)
+  await step.press({ key: `tap-m1-${emoji}` })
+  const isSeenEarly = await seen(step)
+  if (how.endsBy) {
+    finish({ result: 'ok' })
+    await call
+  }
+  await clock.advance(2100)
+  const after = did.splice(0)
+  finish(how.waitsForYes ? { decision: 'deny' } : { result: 'ok' })
+  return { before, did: after, isSeenEarly, heard: await call, step }
+}
+
+for (const emoji of ['👎', '😤']) {
+  test(`${emoji} gets through a long command, and is told once`, async ($, on) => {
+    const { did, isSeenEarly, step } = await during($, on, emoji)
+    expect(isSeenEarly).toBe(false)
+    expect(did[0]).toBe('abort')
+    expect(did).toHaveLength(2)
+    expect(did[1]).toContain(`User tapback: ${emoji} on "I will rewrite it."${READ_IT} This tap ended your current step`)
+    expect(await seen(step)).toBe(true)
+  })
+}
+
+test('other taps wait quietly for the command', async ($, on) => {
+  const { did, heard } = await during($, on, '👍')
+  expect(did).toEqual([])
+  expect(heard).toContain('👍 on "I will rewrite it."')
+})
+test('a command that ends by itself is not cut short', async ($, on) => {
+  const { did, heard } = await during($, on, '👎', { endsBy: 1 })
+  expect(did).toEqual([])
+  expect(heard).toContain('👎 on "I will rewrite it."')
+})
+test('an edit is not cut short', async ($, on) => {
+  expect((await during($, on, '👎', { tool: 'Edit' })).did).toEqual([])
+})
+test('a permission prompt is not cut short', async ($, on) => {
+  const { before, did } = await during($, on, '👎', { waitsForYes: true })
+  expect(before).toEqual(['asked'])
+  expect(did).toEqual([])
+})
+
+test('a new tap is not seen until Claude has it', async ($, on) => {
+  const heard = engine(on)
+  const step = await reply($, 'm1', 'Done.')
+  await step.press({ key: 'tap-m1-👎' })
+  expect(heard).toEqual([])
+  await work($)
+  expect(await seen(step)).toBe(true)
+  await step.press({ key: 'tap-m1-💡' })
+  expect(await seen(step)).toBe(false)
 })
