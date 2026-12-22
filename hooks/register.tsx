@@ -221,7 +221,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     await $.tool.register({
       name: 'react',
-      description: "Put one emoji on the user's latest message, like a tapback. Use sparingly; it doesn't replace a reply.",
+      description: "Put one emoji on the user's latest message, like a tapback. If it says all you would say (you agree, got it, thanks, funny), send it instead of a reply and write nothing after it. Never let it stand in for an answer, a result, a problem or a question.",
       isDeferred: false,
       inputSchema: {
         type: 'object',
