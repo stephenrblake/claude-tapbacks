@@ -51,35 +51,6 @@ const quoteOf = (text: string) => {
   return line.length > QUOTE ? `${line.slice(0, QUOTE).join('').trim()}…` : line.join('')
 }
 
-const LIST = /^\s*(?:[-*+]|\d+[.)])\s/
-const HEADING = /^(?:#{1,6} .*|-{3,}|\*{3,})$/
-
-// The message's paragraphs. A list, a table or a code block stays whole, and a heading goes
-// with what follows it. Links and tags that reach across paragraphs keep the message whole.
-export function partsOf(text: string): string[] {
-  if (/^ {0,3}(?:\[[^\]]+\]:|<)/m.test(text)) return [text]
-  const blocks: string[] = []
-  let fence = ''
-  let isNew = true
-  for (const line of text.trim().split('\n')) {
-    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1] ?? ''
-    if (!fence && !line.trim()) {
-      isNew = true
-      continue
-    }
-    const last = blocks.at(-1)
-    const isJoined =
-      last !== undefined &&
-      (!isNew || /^(?: {2,}|\t)/.test(line) || HEADING.test(last) || (LIST.test(line) && LIST.test(last)))
-    if (isJoined) blocks[blocks.length - 1] = `${last}${isNew ? '\n\n' : '\n'}${line}`
-    else blocks.push(line)
-    isNew = false
-    if (!fence) fence = mark
-    else if (mark.startsWith(fence) && line.trim() === mark) fence = ''
-  }
-  return blocks.length ? blocks : [text]
-}
-
 // Room for the buttons after the last word: blanks that never break, so a full last line
 // wraps its last word instead of having it covered. The joiner keeps them from being trimmed.
 const ROOM = `${'\u00a0'.repeat(CHOICES.length * 9)}\u2060`
@@ -175,48 +146,40 @@ export const register: Register = (on, options) => {
     return ran
   }).catch(($, e, next) => next(e))
 
-  // The buttons show while the pointer is on a paragraph; a chosen one stays under it,
-  // with the others beside it.
+  // The buttons show while the pointer is on the message; a chosen one stays under it, with
+  // the others beside it. The app draws the message, whole and once: drawn in several pieces,
+  // the desktop app showed only the first and hid the rest.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
-    const { requestId, props } = e
-    if (!props.text.trim()) return next(e)
+    const { requestId: id, props } = e
+    const { text } = props
+    if (!text.trim()) return next(e)
     const isSummary = props.isSummary === true
     const { Box, Button } = $.ui.resolve(e)
-    const parts = isSummary ? [props.text] : partsOf(props.text)
-    const drawnParts = []
-    for (const [at, text] of parts.entries()) {
-      // The first keeps the message's own id, so a tap holds while the message grows.
-      const id = at === 0 ? requestId : `${requestId}#${at}`
-      const given = await read($, memberOf(onReply, { requestId: id }))
-      // The app draws each part itself, so its font and links are the app's own.
-      const roomy = withRoom(text)
-      const own = await next({ ...e, props: { ...props, text: roomy ?? text } })
-      // Under a table or code there is a strip for the buttons instead.
-      const strip = roomy === null && !given ? 1 : 0
-      // The app's own spacing: half a line between paragraphs, a line after a list or before a heading.
-      const isWide = e.surface === 'desktop' && (/^#{1,6} /.test(text) || LIST.test(parts[at - 1]?.split('\n').pop() ?? ''))
-      const choice = (emoji: string) => (
-        <Button key={`tap-${id}-${emoji}`} label={emoji} plain onPress={() => tapped($, id, text, emoji, isSummary)} />
-      )
-      drawnParts.push(
-        <Box key={`tapbacks-${id}`} flexDirection="column" marginTop={at === 0 ? 0 : isWide ? 2 : 1} paddingBottom={strip}>
-          {own}
-          {given ? (
-            <Box flexDirection="row" gap={0}>
-              <Button key={`given-${id}`} label={given} plain onPress={() => tapped($, id, text, given, isSummary)} />
-              <Box display="none" hover={{ display: 'flex' }} flexDirection="row" gap={0}>
-                {CHOICES.filter(emoji => emoji !== given).map(choice)}
-              </Box>
+    const given = await read($, memberOf(onReply, { requestId: id }))
+    const roomy = withRoom(text)
+    const own = await next({ ...e, props: { ...props, text: roomy ?? text } })
+    // Under a table or code there is a strip for the buttons instead.
+    const strip = roomy === null && !given ? 1 : 0
+    const choice = (emoji: string) => (
+      <Button key={`tap-${id}-${emoji}`} label={emoji} plain onPress={() => tapped($, id, text, emoji, isSummary)} />
+    )
+    return (
+      <Box key={`tapbacks-${id}`} flexDirection="column" paddingBottom={strip}>
+        {own}
+        {given ? (
+          <Box flexDirection="row" gap={0}>
+            <Button key={`given-${id}`} label={given} plain onPress={() => tapped($, id, text, given, isSummary)} />
+            <Box display="none" hover={{ display: 'flex' }} flexDirection="row" gap={0}>
+              {CHOICES.filter(emoji => emoji !== given).map(choice)}
             </Box>
-          ) : (
-            <Box position="absolute" bottom={0} right={0} display="none" hover={{ display: 'flex' }} flexDirection="row" gap={0}>
-              {CHOICES.map(choice)}
-            </Box>
-          )}
-        </Box>,
-      )
-    }
-    return drawnParts.length === 1 ? drawnParts[0]! : <Box flexDirection="column">{drawnParts}</Box>
+          </Box>
+        ) : (
+          <Box position="absolute" bottom={0} right={0} display="none" hover={{ display: 'flex' }} flexDirection="row" gap={0}>
+            {CHOICES.map(choice)}
+          </Box>
+        )}
+      </Box>
+    )
   })
 
   // Asks Claude for notes short enough to be shown as written, and so to take a tap.

@@ -60,31 +60,31 @@ test('a summary of an update between tool calls takes a tap, and says it is one'
   )
 })
 
-test('each paragraph of a long message takes its own tap', async ($, on) => {
-  engine(on)
-  const text = ['Intro.', '## Plan\n\nRewrite it.', '1. One\n\n2. Two\n\n   More on two', '```js\na\n\nb\n```', 'The end.'].join('\n\n')
+// Drawn in several pieces, the desktop app showed only the first and hid the rest.
+test('a long message is drawn once, whole, by the app', async ($, on) => {
+  let drawings = 0
+  on('ui.render', { component: 'AssistantMessage' }, ($, e) => {
+    drawings += 1
+    return h('Text', {}, e.props.text) as RenderElement
+  })
+  const text = ['Intro.', '## Plan\n\nRewrite it.', '- One\n- Two', '```js\na\n\nb\n```', '| a |\n| - |\n| b |', 'The end.'].join('\n\n')
   const step = await reply($, 'm1', text)
-  expect(await step.findAll({ type: 'Button' })).toHaveLength(30)
   const shown = (await step.findAll({ type: 'Text' })).map(one => one.text.replace(/[\u00a0\u2060]+$/, ''))
-  expect(shown).toEqual(['Intro.', '## Plan\n\nRewrite it.', '1. One\n\n2. Two\n\n   More on two', '```js\na\n\nb\n```', 'The end.'])
-  await step.press({ key: 'tap-m1-👍' })
-  await step.press({ key: 'tap-m1#1-👎' })
-  expect((await step.find({ key: 'given-m1#1' }))?.text).toBe('👎')
-  expect(await step.find({ key: 'given-m1#4' })).toBeUndefined()
-  expect(await work($)).toBe(
-    'User tapback, don\'t mention it: 👍 on "Intro.": keep going this way (not an approval); 👎 on "Plan Rewrite it.": reconsider and adjust.',
-  )
+  expect(shown).toEqual([text])
+  expect(drawings).toBe(1)
+  expect(await step.findAll({ type: 'Button' })).toHaveLength(6)
 })
 
 test('the last line leaves room for the buttons, except in code and tables', async ($, on) => {
   engine(on)
   const blank = /\S\u00a0{54}\u2060$/
   const parts = ['It calls it **fixed.**', '| a |\n| - |\n| b |', '- x\n- y', '```js\na\n```']
-  const step = await reply($, 'm1', parts.join('\n\n'))
-  const shown = (await step.findAll({ type: 'Text' })).map(one => blank.test(one.text))
+  const shown = []
+  for (const [at, text] of parts.entries()) {
+    const step = await reply($, `m${at}`, text)
+    shown.push(blank.test((await step.find({ type: 'Text' }))?.text ?? ''))
+  }
   expect(shown).toEqual([true, false, true, false])
-  await step.press({ key: 'tap-m1-👍' })
-  expect(await work($)).toContain('on "It calls it fixed."')
 })
 
 const ASKED = { model: 'claude-opus-5-6', promptModel: 'claude-opus-5-6', tools: [], outputStyle: null, traits: [] }
@@ -102,13 +102,6 @@ test('Claude is asked for short notes in the app, not in the terminal', { option
 
 test('short notes are off unless turned on', async ($, on) => {
   expect(await compose($, on, ['desktop'])).toEqual(['intro'])
-})
-
-test('a message whose links reach across paragraphs stays whole', async ($, on) => {
-  engine(on)
-  const step = await reply($, 'm1', 'See [the page][1].\n\nMore.\n\n[1]: https://example.com')
-  expect(await step.findAll({ type: 'Button' })).toHaveLength(6)
-  expect(await step.find({ key: 'engine-m1' })).toBeDefined()
 })
 
 test('each tapback has its own meaning, and only one stays', async ($, on) => {
