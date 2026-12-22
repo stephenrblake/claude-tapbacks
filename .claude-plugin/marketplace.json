@@ -1,0 +1,12 @@
+{
+  "name": "claude-tapbacks",
+  "owner": { "name": "stephenrblake" },
+  "metadata": { "description": "Tapbacks for Claude Code" },
+  "plugins": [
+    {
+      "name": "tapbacks",
+      "source": "./",
+      "description": "Tap 👍, 👎, 💡, 🤷 or 😤 on Claude's messages to steer it, even mid-task. Makes no network connections."
+    }
+  ]
+}

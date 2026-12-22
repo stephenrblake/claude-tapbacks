@@ -2,7 +2,23 @@
 
 An experimental Claude Code plugin. Point at a paragraph of Claude's and tap 👍, 👎, 💡, 🤷 or 😤. Claude gets it with its next step, without being interrupted.
 
-It's separate from the Claude, Rethought Windhawk mod. Neither needs the other.
+## Install
+
+In Claude Code, type this in the message box:
+
+```
+/plugin install tapbacks --marketplace stephenrblake/claude-tapbacks
+```
+
+Or in a terminal:
+
+```
+claude plugin install tapbacks --marketplace stephenrblake/claude-tapbacks
+```
+
+Then start a new chat, or type `/reload-plugins`. To turn it off or remove it, use the plugin manager in Claude Code. Nothing else depends on it.
+
+It has been tested in the desktop app on Windows.
 
 ## What a tap does
 
