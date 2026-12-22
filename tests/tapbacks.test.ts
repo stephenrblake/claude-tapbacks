@@ -265,6 +265,20 @@ test('Claude is told when that bubble cannot be found, and no other gets it', { 
   expect(await first.find({ type: 'Text', text: '👍' })).toBeUndefined()
 })
 
+test('An emoji sent as the whole reply ends the turn, and any other does not', { options: { claudeReacts: true } }, async ($, on) => {
+  engine(on)
+  await stored($, 'u1')
+  const row = await person($, 'u1')
+  const run = (input: object) => ($ as any).tool.run({ tool: REACT, tool_use_id: 'r1', ...input })
+  expect((await run({ emoji: '🎉' })).isEnd).toBeUndefined()
+  const whole = await run({ emoji: '👍', only: true })
+  expect(whole.isEnd).toBe(true)
+  expect(await row.find({ type: 'Text', text: '👍' })).toBeDefined()
+  const bad = await run({ emoji: 'words', only: true })
+  expect(bad.deny).toBeDefined()
+  expect(bad.isEnd).toBeUndefined()
+})
+
 test('Claude can only use the listed emoji', { options: { claudeReacts: true } }, async ($, on) => {
   engine(on)
   await stored($, 'u1')

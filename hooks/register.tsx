@@ -141,6 +141,18 @@ async function latestRow($: Engine) {
   return read($, lastPrompt)
 }
 
+// Puts Claude's emoji on the person's latest message.
+async function place($: Engine, e: { agentId?: string }): Promise<{ deny: string } | { result: string }> {
+  const emoji = (e as { emoji?: unknown }).emoji
+  if (e.agentId !== undefined || typeof emoji !== 'string' || !CLAUDES.includes(emoji)) return { deny: 'Not available.' }
+  const row = await latestRow($)
+  if (!row) return { deny: 'Not shown: could not find that message on screen.' }
+  await update($, memberOf(onPrompt, { requestId: row }), () => emoji)
+  return { result: 'ok' }
+}
+
+const isWholeReply = (e: unknown) => (e as { only?: unknown }).only === true
+
 export const register: Register = (on, options) => {
   // While Claude works. Only the main conversation's own calls carry a tapback: a
   // subagent's, or another plugin's, would tell someone else.
@@ -221,11 +233,14 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     await $.tool.register({
       name: 'react',
-      description: "Put one emoji on the user's latest message, like a tapback. If it says all you would say (you agree, got it, thanks, funny), send it instead of a reply and write nothing after it. Never let it stand in for an answer, a result, a problem or a question.",
+      description: "Put one emoji on the user's latest message, like a tapback. If it says all you would say (you agree, got it, thanks, funny), send it instead of a reply, with only: true, and call no other tool with it. Never let it stand in for an answer, a result, a problem or a question.",
       isDeferred: false,
       inputSchema: {
         type: 'object',
-        properties: { emoji: { type: 'string', enum: CLAUDES } },
+        properties: {
+          emoji: { type: 'string', enum: CLAUDES },
+          only: { type: 'boolean', description: 'The emoji is your whole reply. Ends your turn.' },
+        },
         required: ['emoji'],
         additionalProperties: false,
       },
@@ -233,13 +248,13 @@ export const register: Register = (on, options) => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  on('tool.call', { tool: TOOL }, async ($, e) => {
-    const emoji = (e as unknown as { emoji?: unknown }).emoji
-    if (e.agentId !== undefined || typeof emoji !== 'string' || !CLAUDES.includes(emoji)) return { deny: 'Not available.' }
-    const row = await latestRow($)
-    if (!row) return { deny: 'Not shown: could not find that message on screen.' }
-    await update($, memberOf(onPrompt, { requestId: row }), () => emoji)
-    return { result: 'ok' }
+  on('tool.call', { tool: TOOL }, async ($, e, next) => (isWholeReply(e) ? next(e) : place($, e))).catch(() => ({ deny: 'Not available.' }))
+
+  // Only an answer given here can end the turn. Without that, a turn with an emoji and no
+  // words gets Claude asked for a visible reply. If the emoji can't be shown, the turn goes on.
+  on('tool.run', { tool: TOOL }, async ($, e) => {
+    const done = await place($, e)
+    return 'result' in done && isWholeReply(e) ? { ...done, isEnd: true } : done
   }).catch(() => ({ deny: 'Not available.' }))
 
   // Which row holds the person's latest message, typed while idle or mid-task.
