@@ -1,0 +1,22 @@
+{
+  "name": "tapbacks",
+  "version": "0.1.0",
+  "description": "Tap 👍 or 👎 on Claude's messages to steer it, even mid-task. Makes no network connections.",
+  "author": { "name": "stephenrblake" },
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "shortNotes": {
+      "type": "boolean",
+      "title": "Keep Claude's notes short enough to tap",
+      "description": "Asks Claude to keep its notes between steps under 180 characters, because the desktop app replaces longer ones with summaries that can't be tapped. Adds a few tokens to every request.",
+      "default": true
+    },
+    "claudeReacts": {
+      "type": "boolean",
+      "title": "Let Claude react to your messages",
+      "description": "Gives Claude a small tool for putting one emoji on your latest message. Adds a few tokens to every request.",
+      "default": false
+    }
+  }
+}
