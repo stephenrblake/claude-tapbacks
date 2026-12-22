@@ -1,7 +1,7 @@
 {
   "name": "tapbacks",
   "version": "0.1.0",
-  "description": "Tap 👍, 👎, 💡, 🤷 or 😤 on Claude's messages to steer it, even mid-task. Makes no network connections.",
+  "description": "Tap 👍, 👎, 💯, 💡, 🤷 or 😤 on Claude's messages to steer it, even mid-task. Makes no network connections.",
   "author": { "name": "stephenrblake" },
   "license": "MIT",
   "types": "./types/index.d.ts",

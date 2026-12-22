@@ -1,6 +1,6 @@
 # Tapbacks
 
-An experimental Claude Code plugin. Point at a paragraph of Claude's and tap 👍, 👎, 💡, 🤷 or 😤. Claude gets it with its next step, without being interrupted.
+An experimental Claude Code plugin. Point at a paragraph of Claude's and tap 👍, 👎, 💯, 💡, 🤷 or 😤. Claude gets it with its next step, without being interrupted.
 
 ## Install
 
@@ -26,6 +26,7 @@ It has been tested in the desktop app on Windows.
 - **While Claude is idle:** the line goes along with your next message.
 - **👍** tells Claude to keep going this way. The line says it isn't an approval, and it never answers a permission prompt.
 - **👎** tells Claude to reconsider and adjust.
+- **💯** tells Claude that was exactly right, so do more like it. It's a stronger 👍, and isn't an approval either.
 - **💡** tells Claude it's a great idea to build on. Like 👍, it isn't an approval.
 - **🤷** tells Claude it confused you, so it should explain more simply.
 - **😤** tells Claude you're frustrated, so it should change its approach.

@@ -1,4 +1,4 @@
-// Tapbacks: 👍 👎 💡 🤷 😤 on Claude's messages, and optionally Claude's emoji on yours.
+// Tapbacks: 👍 👎 💯 💡 🤷 😤 on Claude's messages, and optionally Claude's emoji on yours.
 //
 // A tap never interrupts Claude. While Claude works, one short line rides on the result of
 // its next tool call; otherwise it goes beside the person's next message. Nothing is sent
@@ -13,10 +13,11 @@ import type { Queued, Tap } from '../types'
 
 type Engine = Parameters<Hook<'prompt.submit'>>[0]
 
-const CHOICES = ['👍', '👎', '💡', '🤷', '😤']
+const CHOICES = ['👍', '👎', '💯', '💡', '🤷', '😤']
 const MEANING: Record<string, string> = {
   '👍': 'keep going this way (not an approval)',
   '👎': 'reconsider and adjust',
+  '💯': 'exactly right, do more like this (not an approval)',
   '💡': 'great idea, build on it (not an approval)',
   '🤷': 'it confused them, explain it more simply',
   '😤': 'they are frustrated, stop repeating what is not working and change approach',
